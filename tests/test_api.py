@@ -64,6 +64,26 @@ def test_item_detail_and_delete_ownership():
     assert client.delete(f"/items/{item_id}", headers=admin_headers).status_code == 404
 
 
+def test_item_update_ownership():
+    owner = _token("user@example.com", "user123")
+    owner_headers = {"Authorization": f"Bearer {owner}"}
+    created = client.post("/items", json={"name": "before", "qty": 1}, headers=owner_headers)
+    item_id = created.json()["id"]
+    updated = client.put(f"/items/{item_id}", json={"name": "after", "owner": "admin@example.com"}, headers=owner_headers)
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "after"
+    assert updated.json()["qty"] == 1
+    assert updated.json()["owner"] == "user@example.com"
+    assert client.put("/items/999999", json={"name": "x"}, headers=owner_headers).status_code == 404
+    assert client.put(f"/items/{item_id}", json={"name": "x"}).status_code == 401
+    admin = _token("admin@example.com", "admin123")
+    admin_item = client.post("/items", json={"name": "admin-item"}, headers={"Authorization": f"Bearer {admin}"})
+    admin_item_id = admin_item.json()["id"]
+    assert client.put(f"/items/{admin_item_id}", json={"name": "hijack"}, headers=owner_headers).status_code == 403
+    by_admin = client.put(f"/items/{item_id}", json={"name": "admin-edit"}, headers={"Authorization": f"Bearer {admin}"})
+    assert by_admin.status_code == 200 and by_admin.json()["name"] == "admin-edit"
+
+
 def test_items_require_auth_and_rate_limiter():
     token = _token("user@example.com", "user123")
     headers = {"Authorization": f"Bearer {token}"}
