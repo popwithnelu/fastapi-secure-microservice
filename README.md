@@ -11,7 +11,8 @@ authorization and operational endpoints.
 - **Rate limiting** — fixed-window limiter, in-memory by default, Redis-backed
   when `REDIS_URL` is set
 - **Items with ownership** — `POST /items`, `GET /items`, `GET /items/{id}`,
-  and `DELETE /items/{id}`; only the owner or an admin can delete an item
+  `PUT /items/{id}` and `DELETE /items/{id}`; only the owner or an admin can
+  update or delete an item, and an update can never transfer ownership
 - **Health & metrics** — `/health` (uptime), `/metrics` (request/item counts)
 - **Docker** — `docker-compose.yml` runs the API with PostgreSQL (pgvector
   image) and Redis
