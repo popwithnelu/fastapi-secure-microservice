@@ -70,6 +70,19 @@ def get_item(item_id: int, user: dict = Depends(get_current_user)):
     return {"id": item_id, **item}
 
 
+@app.put("/items/{item_id}")
+def update_item(item_id: int, item: dict, user: dict = Depends(get_current_user)):
+    existing = ITEMS.get(item_id)
+    if existing is None:
+        raise HTTPException(404, "Item not found")
+    if existing["owner"] != user["email"] and "admin" not in user["roles"]:
+        raise HTTPException(403, "Only the owner or an admin can update this item")
+    # Owner is immutable: an update can never transfer ownership.
+    updated = {**existing, **item, "owner": existing["owner"]}
+    ITEMS[item_id] = updated
+    return {"id": item_id, **updated}
+
+
 @app.delete("/items/{item_id}")
 def delete_item(item_id: int, user: dict = Depends(get_current_user)):
     item = ITEMS.get(item_id)
