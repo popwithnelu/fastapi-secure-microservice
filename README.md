@@ -1,5 +1,6 @@
 # FastAPI Secure Microservice
 
+
 A production-shaped FastAPI microservice template with authentication,
 authorization and operational endpoints.
 
@@ -12,7 +13,9 @@ authorization and operational endpoints.
   when `REDIS_URL` is set
 - **Items with ownership** — `POST /items`, `GET /items`, `GET /items/{id}`,
   `PUT /items/{id}` and `DELETE /items/{id}`; only the owner or an admin can
-  update or delete an item, and an update can never transfer ownership
+  update or delete an item, and an update can never transfer ownership.
+  `GET /items` supports `limit`/`offset` pagination and an optional `owner`
+  filter, and reports the total number of matching items
 - **Health & metrics** — `/health` (uptime), `/metrics` (request/item counts)
 - **Docker** — `docker-compose.yml` runs the API with PostgreSQL (pgvector
   image) and Redis
@@ -22,9 +25,11 @@ In production the in-memory user store is replaced by the PostgreSQL `users`
 table and `JWT_SECRET` comes from the environment.
 
 ## Tech stack
+
 Python, FastAPI, PyJWT, PostgreSQL, Redis, Docker.
 
 ## Run
+
 ```bash
 pip install -r requirements.txt
 uvicorn app.main:app --reload
@@ -33,11 +38,13 @@ curl -X POST localhost:8000/token -d 'username=user@example.com&password=user123
 ```
 
 ## Tests
+
 ```bash
 python -m pytest  # offline: auth flow, RBAC, rate limiting, items
 ```
 
 ## Project structure
+
 ```
 app/ (main, auth, security, ratelimit) · Dockerfile · docker-compose.yml · tests/test_api.py
 ```
