@@ -1,30 +1,30 @@
 import time
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.security import OAuth2PasswordRequestForm
 
-from .auth import authenticate, get_current_user, require_role
-from .ratelimit import RateLimiter
-from .security import create_token
+from .auth import authenticate, create_token, get_current_user, require_role
+from .ratelimit import REQUESTS, check_rate_limit
+from .security import limiter
 
-app = FastAPI(title="Secure Microservice")
-limiter = RateLimiter(limit=100, window_seconds=60)
+app = FastAPI(title="FastAPI Secure Microservice")
+limiter.init_app(app)
 START = time.time()
-REQUESTS = {"count": 0}
-ITEMS: dict[int, dict] = {}
+REQUESTS = REQUESTS
+ITEMS = {}
 
 
 @app.middleware("http")
-async def rate_limit_and_count(request: Request, call_next):
+async def count_requests(request: Request, call_next):
     REQUESTS["count"] += 1
-    if not limiter.allow(request.client.host):
+    if not check_rate_limit(request.client.host if request.client else "unknown"):
         raise HTTPException(429, "Rate limit exceeded")
     return await call_next(request)
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "uptime_seconds": round(time.time() - START, 1)}
+    return {"status": "ok", "uptime_seconds": int(time.time() - START)}
 
 
 @app.get("/metrics")
@@ -58,8 +58,24 @@ def create_item(item: dict, user: dict = Depends(get_current_user)):
 
 
 @app.get("/items")
-def list_items(user: dict = Depends(get_current_user)):
-    return {"items": [{"id": k, **v} for k, v in ITEMS.items()]}
+def list_items(
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    owner: str | None = None,
+    user: dict = Depends(get_current_user),
+):
+    # Optional owner filter, then a stable id-ordered page of the matches.
+    matched = [
+        {"id": k, **v}
+        for k, v in sorted(ITEMS.items())
+        if owner is None or v["owner"] == owner
+    ]
+    return {
+        "items": matched[offset : offset + limit],
+        "total": len(matched),
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @app.get("/items/{item_id}")
