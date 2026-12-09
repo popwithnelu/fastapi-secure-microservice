@@ -84,6 +84,39 @@ def test_item_update_ownership():
     assert by_admin.status_code == 200 and by_admin.json()["name"] == "admin-edit"
 
 
+def test_items_pagination_and_owner_filter():
+    owner = _token("user@example.com", "user123")
+    headers = {"Authorization": f"Bearer {owner}"}
+    admin = _token("admin@example.com", "admin123")
+    admin_headers = {"Authorization": f"Bearer {admin}"}
+
+    for name in ("page-a", "page-b", "page-c"):
+        assert client.post("/items", json={"name": name}, headers=headers).status_code == 200
+    assert client.post("/items", json={"name": "page-admin"}, headers=admin_headers).status_code == 200
+
+    # Owner filter returns only that owner's items, with the full match count.
+    mine = client.get("/items", params={"owner": "user@example.com"}, headers=headers)
+    assert mine.status_code == 200
+    body = mine.json()
+    assert body["total"] >= 3
+    assert all(i["owner"] == "user@example.com" for i in body["items"])
+
+    # Pagination walks the filtered list without repeats or gaps.
+    page1 = client.get(
+        "/items", params={"owner": "user@example.com", "limit": 2, "offset": 0}, headers=headers
+    ).json()
+    page2 = client.get(
+        "/items", params={"owner": "user@example.com", "limit": 2, "offset": 2}, headers=headers
+    ).json()
+    assert len(page1["items"]) == 2 and page1["limit"] == 2 and page1["offset"] == 0
+    ids = [i["id"] for i in page1["items"]] + [i["id"] for i in page2["items"]]
+    assert len(ids) == len(set(ids)) and ids == sorted(ids)
+
+    # Out-of-range pagination parameters are rejected by validation.
+    assert client.get("/items", params={"limit": 0}, headers=headers).status_code == 422
+    assert client.get("/items", params={"offset": -1}, headers=headers).status_code == 422
+
+
 def test_items_require_auth_and_rate_limiter():
     token = _token("user@example.com", "user123")
     headers = {"Authorization": f"Bearer {token}"}
