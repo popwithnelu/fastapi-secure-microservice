@@ -125,3 +125,26 @@ def test_items_require_auth_and_rate_limiter():
 
     limiter = RateLimiter(limit=3, window_seconds=60)
     assert [limiter.allow("k") for _ in range(4)] == [True, True, True, False]
+
+
+def test_items_name_search():
+    headers = {"Authorization": f"Bearer {_token('user@example.com', 'user123')}"}
+    admin_headers = {"Authorization": f"Bearer {_token('admin@example.com', 'admin123')}"}
+    for name in ("Search-Alpha", "search-beta", "unrelated"):
+        assert client.post("/items", json={"name": name}, headers=headers).status_code == 200
+    assert client.post("/items", json={"name": "Search-Admin"}, headers=admin_headers).status_code == 200
+
+    # Search is case-insensitive and matches substrings of the name.
+    found = client.get("/items", params={"q": "SEARCH-"}, headers=headers).json()
+    assert found["total"] == 3
+    assert all("search-" in i["name"].lower() for i in found["items"])
+
+    # Search combines with the owner filter.
+    mine = client.get(
+        "/items", params={"q": "search-", "owner": "user@example.com"}, headers=headers
+    ).json()
+    assert mine["total"] == 2
+
+    # No match is an empty page, and an empty query is rejected.
+    assert client.get("/items", params={"q": "zzz-no-match"}, headers=headers).json()["total"] == 0
+    assert client.get("/items", params={"q": ""}, headers=headers).status_code == 422
