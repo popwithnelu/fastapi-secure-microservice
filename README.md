@@ -14,8 +14,9 @@ authorization and operational endpoints.
 - **Items with ownership** — `POST /items`, `GET /items`, `GET /items/{id}`,
   `PUT /items/{id}` and `DELETE /items/{id}`; only the owner or an admin can
   update or delete an item, and an update can never transfer ownership.
-  `GET /items` supports `limit`/`offset` pagination and an optional `owner`
-  filter, and reports the total number of matching items
+  `GET /items` supports `limit`/`offset` pagination, an optional `owner`
+  filter, and a case-insensitive name search (`q`, e.g. `GET /items?q=widget`),
+  and reports the total number of matching items
 - **Health & metrics** — `/health` (uptime), `/metrics` (request/item counts)
 - **Docker** — `docker-compose.yml` runs the API with PostgreSQL (pgvector
   image) and Redis
