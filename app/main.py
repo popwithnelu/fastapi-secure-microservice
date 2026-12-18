@@ -62,13 +62,20 @@ def list_items(
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     owner: str | None = None,
+    q: str | None = Query(None, min_length=1, max_length=100),
     user: dict = Depends(get_current_user),
 ):
-    # Optional owner filter, then a stable id-ordered page of the matches.
+    # Optional owner and case-insensitive name-search filters, then a
+    # stable id-ordered page of the matches. Items without a string name
+    # never match a search.
     matched = [
         {"id": k, **v}
         for k, v in sorted(ITEMS.items())
-        if owner is None or v["owner"] == owner
+        if (owner is None or v["owner"] == owner)
+        and (
+            q is None
+            or (isinstance(v.get("name"), str) and q.lower() in v["name"].lower())
+        )
     ]
     return {
         "items": matched[offset : offset + limit],
