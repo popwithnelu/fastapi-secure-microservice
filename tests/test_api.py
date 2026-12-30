@@ -148,3 +148,31 @@ def test_items_name_search():
     # No match is an empty page, and an empty query is rejected.
     assert client.get("/items", params={"q": "zzz-no-match"}, headers=headers).json()["total"] == 0
     assert client.get("/items", params={"q": ""}, headers=headers).status_code == 422
+
+
+def test_items_sorting():
+    headers = {"Authorization": f"Bearer {_token('user@example.com', 'user123')}"}
+    for name in ("sort-charlie", "Sort-alpha", "sort-bravo"):
+        assert client.post("/items", json={"name": name}, headers=headers).status_code == 200
+
+    # Name sort is case-insensitive; desc reverses it. Filter with q so
+    # items from earlier tests do not affect the expected order.
+    asc = client.get(
+        "/items", params={"q": "sort-", "sort": "name", "order": "asc"}, headers=headers
+    ).json()
+    assert [i["name"] for i in asc["items"]] == ["Sort-alpha", "sort-bravo", "sort-charlie"]
+    assert asc["sort"] == "name" and asc["order"] == "asc"
+
+    desc = client.get(
+        "/items", params={"q": "sort-", "sort": "name", "order": "desc"}, headers=headers
+    ).json()
+    assert [i["name"] for i in desc["items"]] == ["sort-charlie", "sort-bravo", "Sort-alpha"]
+
+    # Default id sort is ascending; order=desc gives newest first.
+    by_id = client.get("/items", params={"q": "sort-", "order": "desc"}, headers=headers).json()
+    ids = [i["id"] for i in by_id["items"]]
+    assert ids == sorted(ids, reverse=True)
+
+    # Unknown sort/order values are rejected by validation.
+    assert client.get("/items", params={"sort": "price"}, headers=headers).status_code == 422
+    assert client.get("/items", params={"order": "sideways"}, headers=headers).status_code == 422
