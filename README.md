@@ -15,8 +15,11 @@ authorization and operational endpoints.
   `PUT /items/{id}` and `DELETE /items/{id}`; only the owner or an admin can
   update or delete an item, and an update can never transfer ownership.
   `GET /items` supports `limit`/`offset` pagination, an optional `owner`
-  filter, and a case-insensitive name search (`q`, e.g. `GET /items?q=widget`),
-  and reports the total number of matching items
+  filter, a case-insensitive name search (`q`, e.g. `GET /items?q=widget`),
+  and sorting (`sort=id|name`, `order=asc|desc`, e.g.
+  `GET /items?sort=name&order=desc`; name sort is case-insensitive and
+  items without a name sort last), and reports the total number of
+  matching items
 - **Health & metrics** — `/health` (uptime), `/metrics` (request/item counts)
 - **Docker** — `docker-compose.yml` runs the API with PostgreSQL (pgvector
   image) and Redis
