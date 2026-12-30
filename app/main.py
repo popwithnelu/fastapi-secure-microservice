@@ -63,11 +63,14 @@ def list_items(
     offset: int = Query(0, ge=0),
     owner: str | None = None,
     q: str | None = Query(None, min_length=1, max_length=100),
+    sort: str = Query("id", pattern="^(id|name)$"),
+    order: str = Query("asc", pattern="^(asc|desc)$"),
     user: dict = Depends(get_current_user),
 ):
     # Optional owner and case-insensitive name-search filters, then a
-    # stable id-ordered page of the matches. Items without a string name
-    # never match a search.
+    # stable sorted page of the matches. Items without a string name
+    # never match a search and sort last by name (first when descending
+    # is avoided by keeping unnamed items at the end either way).
     matched = [
         {"id": k, **v}
         for k, v in sorted(ITEMS.items())
@@ -77,11 +80,21 @@ def list_items(
             or (isinstance(v.get("name"), str) and q.lower() in v["name"].lower())
         )
     ]
+    reverse = order == "desc"
+    if sort == "name":
+        named = [i for i in matched if isinstance(i.get("name"), str)]
+        unnamed = [i for i in matched if not isinstance(i.get("name"), str)]
+        named.sort(key=lambda i: (i["name"].lower(), i["id"]), reverse=reverse)
+        matched = named + unnamed
+    elif reverse:
+        matched.reverse()
     return {
         "items": matched[offset : offset + limit],
         "total": len(matched),
         "limit": limit,
         "offset": offset,
+        "sort": sort,
+        "order": order,
     }
 
 
